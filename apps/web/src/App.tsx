@@ -207,15 +207,6 @@ export function App() {
                 />
                 <Logo size={96} animated thick className="relative text-[#e9e4da]" />
               </div>
-
-              <div className="mt-10 h-1.5 w-60 overflow-hidden rounded-full bg-white/10 sm:w-72">
-                <motion.div
-                  className="h-full rounded-full bg-gradient-to-r from-[#22c55e] to-[#10b981] shadow-[0_0_16px_rgba(34,197,94,0.55)]"
-                  initial={{ width: '0%' }}
-                  animate={{ width: '100%' }}
-                  transition={{ duration: 4.9, ease: [0.22, 1, 0.36, 1] }}
-                />
-              </div>
             </div>
           </motion.div>
         ) : !activeRepoId || !summary ? (

@@ -4,12 +4,12 @@ import { useEffect, useRef } from 'react';
 export const DOT_GAP = 5; // Grid spacing in CSS px (uses 4 on narrow screens < 640px)
 export const DOT_GAP_MOBILE = 4;
 export const DOT_RADIUS_RATIO = 0.34; // Dot radius as a fraction of DOT_GAP
-export const SWIRL_STRENGTH = 0.65; // Rotational swirl angle (radians) at cursor center
-export const RADIAL_PUSH = 14; // Radial outward displacement (px) at cursor center
-export const EFFECT_RADIUS = 125; // Cursor influence radius (px)
-export const RING_RADIUS = 26; // Crisp cyan cursor ring radius (px)
-export const SPRING_STIFFNESS = 0.16; // Spring return stiffness
-export const SPRING_DAMPING = 0.72; // Velocity damping (0-1, lower = less bounce)
+export const SWIRL_STRENGTH = 0.38; // Gentle rotational swirl angle (radians) at cursor center
+export const RADIAL_PUSH = 6; // Subtle radial outward displacement (px) at cursor center
+export const EFFECT_RADIUS = 58; // Compact cyan dot/swirl radius (px) around the pointer
+export const SPRING_STIFFNESS = 0.07; // Slower, gentler spring return stiffness
+export const SPRING_DAMPING = 0.74; // Overdamped velocity damping (smooth settle, no bounce)
+export const HEAT_LERP = 0.09; // Smooth cyan highlight fade speed
 
 interface Dot {
   ox: number;
@@ -186,14 +186,14 @@ export function DotMatrixWordmark({
           d.vy = (d.vy + ay) * SPRING_DAMPING;
           d.x += d.vx;
           d.y += d.vy;
-          d.heat += (targetHeat - d.heat) * 0.2;
+          d.heat += (targetHeat - d.heat) * HEAT_LERP;
 
           const moving =
-            Math.abs(d.x - tx) > 0.04 ||
-            Math.abs(d.y - ty) > 0.04 ||
-            Math.abs(d.vx) > 0.04 ||
-            Math.abs(d.vy) > 0.04 ||
-            Math.abs(d.heat - targetHeat) > 0.005;
+            Math.abs(d.x - tx) > 0.02 ||
+            Math.abs(d.y - ty) > 0.02 ||
+            Math.abs(d.vx) > 0.02 ||
+            Math.abs(d.vy) > 0.02 ||
+            Math.abs(d.heat - targetHeat) > 0.004;
 
           if (moving) {
             needsAnotherFrame = true;
@@ -210,23 +210,6 @@ export function DotMatrixWordmark({
         ctx.arc(d.x, d.y, d.baseRadius, 0, Math.PI * 2);
         ctx.fillStyle = getDotColor(d.heat);
         ctx.fill();
-      }
-
-      // Crisp cyan/ice-blue ring centered on cursor
-      if (!prefersReduced && pointer.active) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(pointer.x, pointer.y, RING_RADIUS, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(103, 232, 249, 0.85)';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(pointer.x, pointer.y, RING_RADIUS - 2, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(165, 243, 252, 0.25)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        ctx.restore();
       }
 
       if (needsAnotherFrame) {
@@ -317,7 +300,7 @@ export function DotMatrixWordmark({
     <canvas
       ref={canvasRef}
       aria-label={text}
-      className={`h-full w-full cursor-crosshair touch-none ${className}`}
+      className={`h-full w-full cursor-default touch-none ${className}`}
     />
   );
 }
