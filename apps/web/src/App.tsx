@@ -8,7 +8,7 @@ import type {
 } from '@git-explorer/shared';
 import { api } from './lib/api';
 import { EASE_OUT_EXPO, useLenisScroll } from './lib/motion';
-import { Loader, TopBar, type WorkspaceTab } from './components/Shell';
+import { TopBar, type WorkspaceTab } from './components/Shell';
 import { Logo } from './components/Logo';
 import { ChatDock, type ChatScope } from './components/ChatDock';
 import { CommandPalette } from './components/CommandPalette';
@@ -26,7 +26,6 @@ export function App() {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('history');
   const [selectedSha, setSelectedSha] = useState<string | null>(null);
   const [initialSplash, setInitialSplash] = useState(true);
-  const [bootingWorkspace, setBootingWorkspace] = useState(false);
 
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
 
@@ -91,25 +90,25 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeRepoId]);
 
-  const openWorkspace = useCallback(async (repoId: string) => {
-    setBootingWorkspace(true);
-    try {
-      const [sum] = await Promise.all([
-        api.getRepoSummary(repoId),
-        new Promise((resolve) => window.setTimeout(resolve, 700)),
-      ]);
-      setSummary(sum);
-      setActiveRepoId(repoId);
-      setActiveTab('history');
-      setSelectedSha(null);
-      setReadySummary(null);
-      setReadyLearningPath(null);
-    } catch (err) {
-      setAnalyzeError(err instanceof Error ? err.message : 'Failed to load repository summary');
-    } finally {
-      setBootingWorkspace(false);
-    }
-  }, []);
+  const openWorkspace = useCallback(
+    async (repoId: string) => {
+      try {
+        const sum =
+          readySummary && readySummary.repoId === repoId
+            ? readySummary
+            : await api.getRepoSummary(repoId);
+        setSummary(sum);
+        setActiveRepoId(repoId);
+        setActiveTab('history');
+        setSelectedSha(null);
+        setReadySummary(null);
+        setReadyLearningPath(null);
+      } catch (err) {
+        setAnalyzeError(err instanceof Error ? err.message : 'Failed to load repository summary');
+      }
+    },
+    [readySummary],
+  );
 
   const populateReadyCard = useCallback(async (repoId: string) => {
     try {
@@ -218,16 +217,6 @@ export function App() {
                 />
               </div>
             </div>
-          </motion.div>
-        ) : bootingWorkspace ? (
-          <motion.div
-            key="screen-loader"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.34, ease: EASE_OUT_EXPO }}
-          >
-            <Loader label="Preparing repository workspace…" />
           </motion.div>
         ) : !activeRepoId || !summary ? (
           <motion.div
