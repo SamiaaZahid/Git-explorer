@@ -21,12 +21,33 @@ import type {
   SearchResponse,
 } from '@git-explorer/shared';
 
+const DEFAULT_PROD_API_URL = 'https://git-explorerweb-production.up.railway.app';
+
+const rawApiBaseUrl =
+  (import.meta.env.VITE_API_URL as string | undefined) ||
+  (import.meta.env.VITE_API_BASE_URL as string | undefined) ||
+  (typeof window !== 'undefined' &&
+  window.location.hostname !== 'localhost' &&
+  window.location.hostname !== '127.0.0.1'
+    ? DEFAULT_PROD_API_URL
+    : '');
+
+export const API_BASE_URL = rawApiBaseUrl.trim().replace(/\/+$/, '');
+
+export function buildApiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) {
+    return path;
+  }
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  return API_BASE_URL ? `${API_BASE_URL}${normalizedPath}` : normalizedPath;
+}
+
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {};
   if (init?.body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
-  const res = await fetch(url, {
+  const res = await fetch(buildApiUrl(url), {
     ...init,
     headers: {
       ...headers,
