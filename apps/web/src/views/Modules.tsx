@@ -200,8 +200,13 @@ export function Modules({ repoId, onAskAboutModule }: ModulesProps) {
       // Intercept wheel & pinch-to-zoom inside the graph canvas so the browser window never zooms
       e.preventDefault();
       e.stopPropagation();
-      const factor = e.ctrlKey || e.metaKey ? 0.004 : 0.0014;
-      setZoom((z) => Math.min(1.8, Math.max(0.45, z - e.deltaY * factor)));
+      const rawDelta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      const clampedDelta = Math.max(-120, Math.min(120, rawDelta));
+      const factor = e.ctrlKey || e.metaKey ? 0.0036 : 0.0014;
+      setZoom((z) => {
+        const next = Math.min(1.8, Math.max(0.45, z - clampedDelta * factor));
+        return Math.round(next * 1000) / 1000;
+      });
     };
     el.addEventListener('wheel', onNativeWheel, { passive: false });
     return () => el.removeEventListener('wheel', onNativeWheel);
@@ -364,7 +369,7 @@ export function Modules({ repoId, onAskAboutModule }: ModulesProps) {
         <div className="absolute bottom-4 right-4 z-20 flex items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] p-1 shadow-xs">
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.max(0.45, z - 0.12))}
+            onClick={() => setZoom((z) => Math.max(0.45, Math.round((z - 0.12) * 100) / 100))}
             aria-label="Zoom out"
             className="press rounded-full p-1 text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)]"
           >
@@ -375,7 +380,7 @@ export function Modules({ repoId, onAskAboutModule }: ModulesProps) {
           </span>
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.min(1.8, z + 0.12))}
+            onClick={() => setZoom((z) => Math.min(1.8, Math.round((z + 0.12) * 100) / 100))}
             aria-label="Zoom in"
             className="press rounded-full p-1 text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)]"
           >
@@ -429,7 +434,7 @@ export function Modules({ repoId, onAskAboutModule }: ModulesProps) {
           </div>
         ) : (
         <motion.div
-          className="origin-top-left"
+          className="origin-top-left will-change-transform"
           style={{ transformOrigin: '0 0' }}
           animate={{
             x: pan.x,
@@ -439,7 +444,7 @@ export function Modules({ repoId, onAskAboutModule }: ModulesProps) {
           transition={
             isDragging
               ? { duration: 0 }
-              : { type: 'spring', stiffness: 320, damping: 32, mass: 0.65 }
+              : { type: 'spring', stiffness: 380, damping: 34, mass: 0.55 }
           }
         >
           <svg
@@ -448,24 +453,24 @@ export function Modules({ repoId, onAskAboutModule }: ModulesProps) {
             className="overflow-visible"
             style={{ pointerEvents: 'none' }}
           >
-              {layout.visibleEdges.map((edge, idx) => {
-                const from = layout.positioned.get(edge.source);
-                const to = layout.positioned.get(edge.target);
-                if (!from || !to) return null;
+                {layout.visibleEdges.map((edge, idx) => {
+                  const from = layout.positioned.get(edge.source);
+                  const to = layout.positioned.get(edge.target);
+                  if (!from || !to) return null;
 
-                const x1 = from.x + 184;
-                const y1 = from.y + 27;
-                const x2 = to.x;
-                const y2 = to.y + 27;
-                const mx = (x1 + x2) / 2;
-                const d = `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`;
+                  const x1 = from.x + 184;
+                  const y1 = from.y + 27;
+                  const x2 = to.x;
+                  const y2 = to.y + 27;
+                  const mx = (x1 + x2) / 2;
+                  const d = `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`;
 
-                const isCycle = layout.cycleEdges.has(`${edge.source}->${edge.target}`);
-                const isOut = edge.source === selectedId;
-                const isIn = edge.target === selectedId;
-                const isBlast =
-                  blastMode && blastDepths.has(edge.source) && blastDepths.has(edge.target);
-              const isHighlighted = isOut || isIn || isBlast;
+                  const isCycle = layout.cycleEdges.has(`${edge.source}->${edge.target}`);
+                  const isOut = edge.source === selectedId;
+                  const isIn = edge.target === selectedId;
+                  const isBlast =
+                    blastMode && blastDepths.has(edge.source) && blastDepths.has(edge.target);
+                  const isHighlighted = isOut || isIn || isBlast;
 
               const stroke = isCycle
                 ? 'var(--err)'
@@ -477,63 +482,63 @@ export function Modules({ repoId, onAskAboutModule }: ModulesProps) {
                       ? 'var(--ok)'
                       : 'var(--line-2)';
               const opacity =
-                isHighlighted || isCycle ? 0.96 : selectedId ? 0.16 : 0.55;
+                isHighlighted || isCycle ? 0.96 : selectedId ? 0.28 : 0.6;
 
-              return (
-                <g key={`${edge.source}-${edge.target}-${idx}`} style={{ pointerEvents: 'stroke' }}>
-                  <path
-                    d={d}
-                    fill="none"
-                    stroke="transparent"
-                    strokeWidth={12}
-                    onMouseEnter={() =>
-                      setHoveredEdge({ edge, x: (x1 + x2) / 2, y: (y1 + y2) / 2 })
-                    }
-                    onMouseLeave={() => setHoveredEdge(null)}
-                  />
-                  <path
-                    d={d}
-                    fill="none"
-                    stroke={stroke}
-                    strokeWidth={isHighlighted ? 2.4 : 1.3}
-                    strokeOpacity={opacity}
-                    strokeDasharray={isCycle ? '5 4' : undefined}
-                    style={{
-                      filter: isHighlighted ? `drop-shadow(0 0 6px ${stroke})` : undefined,
-                      transition:
-                        'stroke-opacity 220ms ease, stroke-width 220ms ease, filter 220ms ease',
-                    }}
-                  />
-                </g>
-              );
-            })}
-          </svg>
+                  return (
+                    <g key={`${edge.source}-${edge.target}-${idx}`} style={{ pointerEvents: 'stroke' }}>
+                      <path
+                        d={d}
+                        fill="none"
+                        stroke="transparent"
+                        strokeWidth={12}
+                        onMouseEnter={() =>
+                          setHoveredEdge({ edge, x: (x1 + x2) / 2, y: (y1 + y2) / 2 })
+                        }
+                        onMouseLeave={() => setHoveredEdge(null)}
+                      />
+                      <path
+                        d={d}
+                        fill="none"
+                        stroke={stroke}
+                        strokeWidth={isHighlighted ? 2.4 : 1.3}
+                        strokeOpacity={opacity}
+                        strokeDasharray={isCycle ? '5 4' : undefined}
+                        style={{
+                          filter: isHighlighted ? `drop-shadow(0 0 6px ${stroke})` : undefined,
+                          transition:
+                            'stroke-opacity 220ms ease, stroke-width 220ms ease, filter 220ms ease',
+                        }}
+                      />
+                    </g>
+                  );
+                })}
+              </svg>
 
-            {/* Nodes */}
-            {layout.topNodes.map((node) => {
-              const pos = layout.positioned.get(node.id);
-              if (!pos) return null;
+              {/* Nodes */}
+              {layout.topNodes.map((node) => {
+                const pos = layout.positioned.get(node.id);
+                if (!pos) return null;
 
-              const isSelected = node.id === selectedId;
-              const depth = blastDepths.get(node.id);
-              const inBlast = blastMode && depth !== undefined && depth > 0;
-              const isDep = dependsOn.some((e) => e.target === node.id);
-              const isDependent = dependedOnBy.some((e) => e.source === node.id);
-            const isConnected = isDep || isDependent || inBlast;
-            const isDimmed = Boolean(selectedId) && !isSelected && !isConnected;
+                const isSelected = node.id === selectedId;
+                const depth = blastDepths.get(node.id);
+                const inBlast = blastMode && depth !== undefined && depth > 0;
+                const isDep = dependsOn.some((e) => e.target === node.id);
+                const isDependent = dependedOnBy.some((e) => e.source === node.id);
+                const isConnected = isDep || isDependent || inBlast;
+                const isDimmed = Boolean(selectedId) && !isSelected && !isConnected;
 
-            const glowColor = isSelected
-              ? 'var(--brand)'
-              : inBlast
-                ? 'var(--warn)'
-                : isDep
+                const glowColor = isSelected
                   ? 'var(--brand)'
-                  : isDependent
-                    ? 'var(--ok)'
-                    : null;
+                  : inBlast
+                    ? 'var(--warn)'
+                    : isDep
+                      ? 'var(--brand)'
+                      : isDependent
+                        ? 'var(--ok)'
+                        : null;
 
-              const fileName = node.path.split('/').pop() ?? node.path;
-              const pkg = getPackagePrefix(node.path);
+                const fileName = node.path.split('/').pop() ?? node.path;
+                const pkg = getPackagePrefix(node.path);
 
             return (
               <button
@@ -556,18 +561,18 @@ export function Modules({ repoId, onAskAboutModule }: ModulesProps) {
                     : isConnected
                       ? 'z-10 bg-[var(--surface)]/95 ring-1 ring-[var(--line-2)]'
                       : isDimmed
-                        ? 'border-[var(--line)] bg-[var(--surface)]/55 opacity-40 hover:border-[var(--line-2)] hover:opacity-85'
-                        : 'border-[var(--line)] bg-[var(--surface)]/80 hover:border-[var(--line-2)]'
+                        ? 'border-[var(--line-2)]/75 bg-[var(--surface)]/90 opacity-75 hover:border-[var(--line-2)] hover:opacity-100'
+                        : 'border-[var(--line)] bg-[var(--surface)]/90 hover:border-[var(--line-2)]'
                     }`}
                 >
                   <div className="min-w-0">
-                    <div className="truncate font-mono text-[9.5px] text-[var(--ink-3)]">
+                    <div className="truncate font-mono text-[9.5px] text-[var(--ink-2)]">
                       {pkg}
                     </div>
                     <div className="truncate font-mono text-[11.5px] font-medium text-[var(--ink)]">
                       {fileName}
                     </div>
-                    <div className="font-mono text-[9.5px] text-[var(--ink-3)]">
+                    <div className="font-mono text-[9.5px] text-[var(--ink-2)]">
                       in:{node.inDegree} · out:{node.outDegree}
                     </div>
                   </div>
@@ -580,17 +585,17 @@ export function Modules({ repoId, onAskAboutModule }: ModulesProps) {
               );
             })}
 
-          {/* Hover edge evidence popover */}
-          {hoveredEdge && (
-            <div
-              style={{ left: `${hoveredEdge.x}px`, top: `${hoveredEdge.y - 36}px` }}
-              className="pointer-events-none absolute z-30 -translate-x-1/2 rounded-lg border border-[var(--line-2)] bg-[var(--surface-2)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--ink)] shadow-lg"
-            >
-              <div className="text-[var(--brand)]">{hoveredEdge.edge.kind}</div>
-              <div className="text-[10px] text-[var(--ink-2)]">{hoveredEdge.edge.specifier}</div>
-            </div>
-          )}
-        </motion.div>
+              {/* Hover edge evidence popover */}
+              {hoveredEdge && (
+                <div
+                  style={{ left: `${hoveredEdge.x}px`, top: `${hoveredEdge.y - 36}px` }}
+                  className="pointer-events-none absolute z-30 -translate-x-1/2 rounded-lg border border-[var(--line-2)] bg-[var(--surface-2)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--ink)] shadow-lg"
+                >
+                  <div className="text-[var(--brand)]">{hoveredEdge.edge.kind}</div>
+                  <div className="text-[10px] text-[var(--ink-2)]">{hoveredEdge.edge.specifier}</div>
+                </div>
+              )}
+          </motion.div>
         )}
       </div>
 
@@ -606,116 +611,116 @@ export function Modules({ repoId, onAskAboutModule }: ModulesProps) {
               transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
               className="flex min-h-0 flex-1 flex-col"
             >
-            <div className="border-b border-[var(--line)] p-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="rounded bg-[var(--surface-2)] px-2 py-0.5 font-mono text-[10.5px] uppercase text-[var(--brand)]">
-                  {selectedNode.language}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onAskAboutModule(selectedNode.path)}
-                  className="press inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface-2)]/80 px-2.5 py-1 text-[11.5px] font-medium text-[var(--ink)] hover:border-[var(--line-2)]"
-                >
-                  <MessageSquareText className="h-3 w-3 text-[var(--brand)]" />
-                  Ask module
-                </button>
-              </div>
-              <h3 className="mt-2.5 break-all font-mono text-[13px] font-semibold text-[var(--ink)]">
-                {selectedNode.path}
-              </h3>
-              <p className="mt-1.5 text-[12.5px] leading-[19px] text-[var(--ink-2)]">
-                Touched in {selectedNode.commitCount} commits. Imports {selectedNode.outDegree}{' '}
-                modules and is imported by {selectedNode.inDegree} downstream files.
-              </p>
-            </div>
-
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
-              {/* Blast radius depth list */}
-              <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="font-mono text-[10.5px] uppercase tracking-wider text-[var(--ink-3)]">
-                    Blast Radius ({Math.max(0, blastDepths.size - 1)} downstream)
+              <div className="border-b border-[var(--line)] p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded bg-[var(--surface-2)] px-2 py-0.5 font-mono text-[10.5px] uppercase text-[var(--brand)]">
+                    {selectedNode.language}
                   </span>
-                  {blastDepths.size > 4 && (
-                    <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-[var(--warn)]">
-                      <AlertTriangle className="h-3 w-3" />
-                      High fan-in
+                  <button
+                    type="button"
+                    onClick={() => onAskAboutModule(selectedNode.path)}
+                    className="press inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface-2)]/80 px-2.5 py-1 text-[11.5px] font-medium text-[var(--ink)] hover:border-[var(--line-2)]"
+                  >
+                    <MessageSquareText className="h-3 w-3 text-[var(--brand)]" />
+                    Ask module
+                  </button>
+                </div>
+                <h3 className="mt-2.5 break-all font-mono text-[13px] font-semibold text-[var(--ink)]">
+                  {selectedNode.path}
+                </h3>
+                <p className="mt-1.5 text-[12.5px] leading-[19px] text-[var(--ink-2)]">
+                  Touched in {selectedNode.commitCount} commits. Imports {selectedNode.outDegree}{' '}
+                  modules and is imported by {selectedNode.inDegree} downstream files.
+                </p>
+              </div>
+
+              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
+                {/* Blast radius depth list */}
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="font-mono text-[10.5px] uppercase tracking-wider text-[var(--ink-3)]">
+                      Blast Radius ({Math.max(0, blastDepths.size - 1)} downstream)
                     </span>
+                    {blastDepths.size > 4 && (
+                      <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-[var(--warn)]">
+                        <AlertTriangle className="h-3 w-3" />
+                        High fan-in
+                      </span>
+                    )}
+                  </div>
+                  {blastDepths.size <= 1 ? (
+                    <p className="text-[12px] text-[var(--ink-3)]">No downstream dependents.</p>
+                  ) : (
+                    <div className="space-y-1">
+                      {[...blastDepths.entries()]
+                        .filter(([, d]) => d > 0)
+                        .sort((a, b) => a[1] - b[1])
+                        .slice(0, 12)
+                        .map(([id, d]) => (
+                          <button
+                            key={id}
+                            type="button"
+                            onClick={() => setSelectedId(id)}
+                            className="row-pill flex w-full items-center justify-between px-2 py-1 text-left"
+                          >
+                            <span className="truncate font-mono text-[11px] text-[var(--ink)]">
+                              {id}
+                            </span>
+                            <span className="ml-2 shrink-0 rounded bg-[var(--warn)]/15 px-1.5 py-0.5 font-mono text-[10px] text-[var(--warn)]">
+                              depth {d}
+                            </span>
+                          </button>
+                        ))}
+                    </div>
                   )}
                 </div>
-                {blastDepths.size <= 1 ? (
-                  <p className="text-[12px] text-[var(--ink-3)]">No downstream dependents.</p>
-                ) : (
-                  <div className="space-y-1">
-                    {[...blastDepths.entries()]
-                      .filter(([, d]) => d > 0)
-                      .sort((a, b) => a[1] - b[1])
-                      .slice(0, 12)
-                      .map(([id, d]) => (
-                        <button
-                          key={id}
-                          type="button"
-                          onClick={() => setSelectedId(id)}
-                          className="row-pill flex w-full items-center justify-between px-2 py-1 text-left"
-                        >
-                          <span className="truncate font-mono text-[11px] text-[var(--ink)]">
-                            {id}
-                          </span>
-                          <span className="ml-2 shrink-0 rounded bg-[var(--warn)]/15 px-1.5 py-0.5 font-mono text-[10px] text-[var(--warn)]">
-                            depth {d}
-                          </span>
-                        </button>
-                      ))}
+
+                {/* Depends on */}
+                <div>
+                  <div className="mb-2 flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-wider text-[var(--ink-3)]">
+                    <ArrowUpRight className="h-3 w-3 text-[var(--brand)]" />
+                    Depends on ({dependsOn.length})
                   </div>
-                )}
-              </div>
+                  <div className="space-y-1">
+                    {dependsOn.map((e, idx) => (
+                      <button
+                        key={`${e.target}-${idx}`}
+                        type="button"
+                        onClick={() => setSelectedId(e.target)}
+                        className="row-pill flex w-full items-center justify-between px-2 py-1 text-left font-mono text-[11px] text-[var(--ink-2)] hover:text-[var(--ink)]"
+                      >
+                        <span className="truncate">{e.target}</span>
+                        <span className="ml-2 shrink-0 text-[10px] text-[var(--ink-3)]">
+                          {e.kind}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-              {/* Depends on */}
-              <div>
-                <div className="mb-2 flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-wider text-[var(--ink-3)]">
-                  <ArrowUpRight className="h-3 w-3 text-[var(--brand)]" />
-                  Depends on ({dependsOn.length})
-                </div>
-                <div className="space-y-1">
-                  {dependsOn.map((e, idx) => (
-                    <button
-                      key={`${e.target}-${idx}`}
-                      type="button"
-                      onClick={() => setSelectedId(e.target)}
-                      className="row-pill flex w-full items-center justify-between px-2 py-1 text-left font-mono text-[11px] text-[var(--ink-2)] hover:text-[var(--ink)]"
-                    >
-                      <span className="truncate">{e.target}</span>
-                      <span className="ml-2 shrink-0 text-[10px] text-[var(--ink-3)]">
-                        {e.kind}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Depended on by */}
-              <div>
-                <div className="mb-2 flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-wider text-[var(--ink-3)]">
-                  <ArrowDownLeft className="h-3 w-3 text-[var(--ok)]" />
-                  Depended on by ({dependedOnBy.length})
-                </div>
-                <div className="space-y-1">
-                  {dependedOnBy.map((e, idx) => (
-                    <button
-                      key={`${e.source}-${idx}`}
-                      type="button"
-                      onClick={() => setSelectedId(e.source)}
-                      className="row-pill flex w-full items-center justify-between px-2 py-1 text-left font-mono text-[11px] text-[var(--ink-2)] hover:text-[var(--ink)]"
-                    >
-                      <span className="truncate">{e.source}</span>
-                      <span className="ml-2 shrink-0 text-[10px] text-[var(--ink-3)]">
-                        {e.kind}
-                      </span>
-                    </button>
-                  ))}
+                {/* Depended on by */}
+                <div>
+                  <div className="mb-2 flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-wider text-[var(--ink-3)]">
+                    <ArrowDownLeft className="h-3 w-3 text-[var(--ok)]" />
+                    Depended on by ({dependedOnBy.length})
+                  </div>
+                  <div className="space-y-1">
+                    {dependedOnBy.map((e, idx) => (
+                      <button
+                        key={`${e.source}-${idx}`}
+                        type="button"
+                        onClick={() => setSelectedId(e.source)}
+                        className="row-pill flex w-full items-center justify-between px-2 py-1 text-left font-mono text-[11px] text-[var(--ink-2)] hover:text-[var(--ink)]"
+                      >
+                        <span className="truncate">{e.source}</span>
+                        <span className="ml-2 shrink-0 text-[10px] text-[var(--ink-3)]">
+                          {e.kind}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
             </motion.div>
           ) : (
             <motion.div

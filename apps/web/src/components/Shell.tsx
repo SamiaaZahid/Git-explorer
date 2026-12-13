@@ -12,7 +12,7 @@ import {
 import type { RepoSummary } from '@git-explorer/shared';
 import { Logo } from './Logo';
 import { parseRepoDisplay } from '../lib/format';
-import { SPRING_SNAPPY } from '../lib/motion';
+import { EASE_OUT_EXPO, SPRING_SNAPPY } from '../lib/motion';
 
 export type WorkspaceTab = 'history' | 'modules' | 'insights';
 
@@ -27,22 +27,22 @@ export function Loader({
     <motion.div
       role="status"
       aria-label={label}
-      initial={{ opacity: 0, scale: 0.96 }}
+      initial={{ opacity: 0, scale: 0.97 }}
       animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.96 }}
-      transition={{ duration: 0.34 }}
+      exit={{ opacity: 0, scale: 0.98 }}
+      transition={{ duration: 0.36, ease: EASE_OUT_EXPO }}
       className={`flex items-center justify-center px-6 text-[var(--ink)] ${
         compact ? 'min-h-[380px] h-full w-full py-16' : 'min-h-screen bg-[var(--bg)]'
       }`}
     >
       <div className="relative flex items-center justify-center">
         <motion.div
-          animate={{ scale: [1, 1.24, 1], opacity: [0.22, 0.5, 0.22] }}
+          animate={{ scale: [1, 1.2, 1], opacity: [0.2, 0.44, 0.2] }}
           transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-          className={`absolute rounded-full blur-2xl ${compact ? 'h-16 w-16' : 'h-24 w-24'}`}
+          className={`absolute rounded-full blur-2xl ${compact ? 'h-16 w-16' : 'h-28 w-28'}`}
           style={{ backgroundColor: 'var(--brand)' }}
         />
-        <Logo size={compact ? 56 : 76} animated thick className="relative" />
+        <Logo size={compact ? 64 : 96} animated thick className="relative" />
       </div>
     </motion.div>
   );

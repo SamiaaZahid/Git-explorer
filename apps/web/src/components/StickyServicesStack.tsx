@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { motion, useScroll, useTransform } from 'motion/react';
+import { EASE_OUT_EXPO } from '../lib/motion';
 
 export interface WorkspaceFeatureCard {
   index: string;
@@ -20,16 +21,19 @@ interface StickyCardProps {
 
 function StickyCard({ card, i, total, progress }: StickyCardProps) {
   const cardRef = useRef<HTMLDivElement | null>(null);
-  const [spot, setSpot] = useState({ x: 50, y: 50, active: false });
 
   const rangeStart = i / total;
   const targetScale = 1 - (total - 1 - i) * 0.024;
   const scale = useTransform(progress, [rangeStart, 1], [1, targetScale]);
 
   return (
-    <div
+    <motion.div
       ref={cardRef}
-      className="sticky mb-8 last:mb-0"
+      initial={{ opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.12 }}
+      transition={{ duration: 0.48, ease: EASE_OUT_EXPO }}
+      className="sticky mb-8 will-change-transform last:mb-0"
       style={{
         top: `${76 + i * 12}px`,
         zIndex: i + 1,
@@ -45,18 +49,18 @@ function StickyCard({ card, i, total, progress }: StickyCardProps) {
           const rect = e.currentTarget.getBoundingClientRect();
           const x = ((e.clientX - rect.left) / rect.width) * 100;
           const y = ((e.clientY - rect.top) / rect.height) * 100;
-          setSpot({ x, y, active: true });
+          e.currentTarget.style.setProperty('--spot-x', `${x}%`);
+          e.currentTarget.style.setProperty('--spot-y', `${y}%`);
         }}
-        onPointerLeave={() => setSpot((s) => ({ ...s, active: false }))}
-        className="grain gborder relative overflow-hidden rounded-2xl bg-[#141311] p-6 shadow-[0_24px_70px_rgba(0,0,0,0.72)] md:p-8"
+        className="group grain gborder relative overflow-hidden rounded-2xl bg-[#141311] p-6 shadow-[0_24px_70px_rgba(0,0,0,0.72)] will-change-transform md:p-8"
       >
         {/* Cursor spotlight */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+          className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
           style={{
-            opacity: spot.active ? 1 : 0,
-            background: `radial-gradient(560px circle at ${spot.x}% ${spot.y}%, rgba(127, 208, 217, 0.08), transparent 60%)`,
+            background:
+              'radial-gradient(560px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(127, 208, 217, 0.08), transparent 60%)',
           }}
         />
 
@@ -96,7 +100,7 @@ function StickyCard({ card, i, total, progress }: StickyCardProps) {
           </div>
         </div>
       </motion.div>
-    </div>
+    </motion.div>
   );
 }
 

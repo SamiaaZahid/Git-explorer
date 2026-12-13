@@ -9,22 +9,11 @@ interface HalftoneWordmarkFooterProps {
 }
 
 interface Dot {
-  x: number;
-  y: number;
   ox: number;
   oy: number;
-  vx: number;
-  vy: number;
   baseRadius: number;
   isEdge: boolean;
-  phase: number;
-}
-
-interface ShockRing {
-  x: number;
-  y: number;
-  r: number;
-  alpha: number;
+  hover: number;
 }
 
 export function HalftoneWordmarkFooter({
@@ -52,7 +41,6 @@ export function HalftoneWordmarkFooter({
     let height = 0;
     let dpr = 1;
     let dots: Dot[] = [];
-    const rings: ShockRing[] = [];
     const pointer = { x: -9999, y: -9999, active: false };
     let rafId = 0;
 
@@ -105,18 +93,13 @@ export function HalftoneWordmarkFooter({
           // Subtle print grain jitter
           const jx = ((Math.sin(ix * 12.9898 + iy * 78.233) * 43758.5453) % 1) * 0.45;
           const jy = ((Math.cos(ix * 39.346 + iy * 11.135) * 24634.6345) % 1) * 0.45;
-          const phase = ((ix * 0.13 + iy * 0.07) % (Math.PI * 2));
 
           nextDots.push({
-            x: x + jx,
-            y: y + jy,
             ox: x + jx,
             oy: y + jy,
-            vx: 0,
-            vy: 0,
             baseRadius: (step * 0.30) * (0.48 + lum * 0.52),
             isEdge: lum < 0.72,
-            phase,
+            hover: 0,
           });
         }
       }
@@ -127,120 +110,82 @@ export function HalftoneWordmarkFooter({
     const ro = new ResizeObserver(buildDots);
     ro.observe(canvas);
 
+    const scheduleFrame = () => {
+      if (!rafId) {
+        rafId = requestAnimationFrame(renderFrame);
+      }
+    };
+
     const onPointerMove = (e: PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
       pointer.x = e.clientX - rect.left;
       pointer.y = e.clientY - rect.top;
       pointer.active =
         pointer.x >= 0 && pointer.x <= width && pointer.y >= 0 && pointer.y <= height;
+      scheduleFrame();
     };
     const onPointerLeave = () => {
       pointer.active = false;
-    };
-    const onClick = (e: MouseEvent) => {
-      const rect = canvas.getBoundingClientRect();
-      rings.push({
-        x: e.clientX - rect.left,
-        y: e.clientY - rect.top,
-        r: 4,
-        alpha: 0.9,
-      });
+      scheduleFrame();
     };
 
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerleave', onPointerLeave);
-    canvas.addEventListener('click', onClick);
 
     const renderFrame = () => {
+      rafId = 0;
       ctx.clearRect(0, 0, width, height);
 
-      // Update shock rings
-      for (let i = rings.length - 1; i >= 0; i--) {
-        const ring = rings[i];
-        if (!ring) continue;
-        ring.r += 11;
-        ring.alpha *= 0.93;
-        if (ring.alpha < 0.03) {
-          rings.splice(i, 1);
-          continue;
-        }
-        ctx.beginPath();
-        ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
-        ctx.strokeStyle = warm;
-        ctx.globalAlpha = ring.alpha * 0.35;
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
+      const hoverRadius = 96;
+      let needsAnotherFrame = false;
 
-      const t = performance.now() * 0.0018;
-      const repulseR = 90;
       for (let i = 0; i < dots.length; i++) {
         const d = dots[i];
         if (!d) continue;
-        const wave = prefersReduced ? 0 : Math.sin(t + d.phase + d.ox * 0.014);
 
-        if (!prefersReduced) {
-          if (pointer.active) {
-            const dx = d.x - pointer.x;
-            const dy = d.y - pointer.y;
-            const dist = Math.hypot(dx, dy);
-            if (dist < repulseR && dist > 0.01) {
-              const force = ((repulseR - dist) / repulseR) * 2.2;
-              d.vx += (dx / dist) * force;
-              d.vy += (dy / dist) * force;
-            }
+        let targetHover = 0;
+        if (!prefersReduced && pointer.active) {
+          const dx = d.ox - pointer.x;
+          const dy = d.oy - pointer.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < hoverRadius) {
+            targetHover = 1 - dist / hoverRadius;
           }
-
-          for (let r = 0; r < rings.length; r++) {
-            const ring = rings[r];
-            if (!ring) continue;
-            const dx = d.x - ring.x;
-            const dy = d.y - ring.y;
-            const dist = Math.hypot(dx, dy);
-            if (Math.abs(dist - ring.r) < 28 && dist > 0.01) {
-              const push = ring.alpha * 3.0;
-              d.vx += (dx / dist) * push;
-              d.vy += (dy / dist) * push;
-            }
-          }
-
-          // Spring back toward subtle ambient-animated rest coordinate
-          const tx = d.ox + Math.cos(t * 0.8 + d.phase) * 0.65;
-          const ty = d.oy + wave * 0.65;
-          d.vx += (tx - d.x) * 0.11;
-          d.vy += (ty - d.y) * 0.11;
-          d.vx *= 0.82;
-          d.vy *= 0.82;
-          d.x += d.vx;
-          d.y += d.vy;
         }
 
-        const speed = Math.hypot(d.vx, d.vy);
-        const radius = prefersReduced
-          ? d.baseRadius
-          : d.baseRadius * (0.88 + 0.16 * (wave * 0.5 + 0.5));
+        if (prefersReduced) {
+          d.hover = targetHover;
+        } else {
+          const diff = targetHover - d.hover;
+          if (Math.abs(diff) > 0.005) {
+            d.hover += diff * 0.18;
+            needsAnotherFrame = true;
+          } else {
+            d.hover = targetHover;
+          }
+        }
+
+        const highlighted = d.hover > 0.15 || d.isEdge;
         ctx.beginPath();
-        ctx.arc(d.x, d.y, radius, 0, Math.PI * 2);
-        ctx.fillStyle = speed > 0.75 || d.isEdge ? warm : ink;
-        ctx.globalAlpha = (d.isEdge ? 0.54 : 0.88) + (prefersReduced ? 0 : wave * 0.08);
+        ctx.arc(d.ox, d.oy, d.baseRadius, 0, Math.PI * 2);
+        ctx.fillStyle = highlighted ? warm : ink;
+        ctx.globalAlpha = Math.min(1, (d.isEdge ? 0.54 : 0.88) + d.hover * 0.25);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
 
-      if (!prefersReduced) {
-        rafId = requestAnimationFrame(renderFrame);
+      if (needsAnotherFrame) {
+        scheduleFrame();
       }
     };
 
     renderFrame();
 
     return () => {
-      cancelAnimationFrame(rafId);
+      if (rafId) cancelAnimationFrame(rafId);
       ro.disconnect();
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerleave', onPointerLeave);
-      canvas.removeEventListener('click', onClick);
     };
   }, [ink, warm]);
 
