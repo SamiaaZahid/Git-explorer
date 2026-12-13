@@ -62,8 +62,8 @@ export function HalftoneWordmarkFooter({
 
       const text = 'git history explorer';
       const maxTextWidth = width * 0.94;
-      let fontSize = Math.max(36, Math.min(width * 0.125, 190));
-      octx.font = `700 ${fontSize}px "Host Grotesk", sans-serif`;
+      let fontSize = Math.max(44, Math.min(width * 0.145, 240));
+      octx.font = `700 ${fontSize}px "Host Grotesk", system-ui, sans-serif`;
       const measured = octx.measureText(text).width;
       if (measured > maxTextWidth && measured > 0) {
         fontSize = fontSize * (maxTextWidth / measured);
@@ -72,11 +72,11 @@ export function HalftoneWordmarkFooter({
       octx.fillStyle = '#000';
       octx.fillRect(0, 0, width, height);
       octx.fillStyle = '#fff';
-      octx.font = `700 ${fontSize}px "Host Grotesk", sans-serif`;
+      octx.font = `700 ${fontSize}px "Host Grotesk", system-ui, sans-serif`;
       octx.textAlign = 'center';
       octx.textBaseline = 'middle';
-      // Fit cleanly horizontally and crop slightly at the bottom edge
-      octx.fillText(text, width / 2, height - fontSize * 0.22);
+      // Render the full wordmark visibly centered with generous breathing room
+      octx.fillText(text, width / 2, height * 0.54);
 
       const img = octx.getImageData(0, 0, width, height).data;
       const step = width < 640 ? 4 : 5;
@@ -97,7 +97,7 @@ export function HalftoneWordmarkFooter({
           nextDots.push({
             ox: x + jx,
             oy: y + jy,
-            baseRadius: (step * 0.30) * (0.48 + lum * 0.52),
+            baseRadius: step * 0.35 * (0.55 + lum * 0.45),
             isEdge: lum < 0.72,
             hover: 0,
           });
@@ -107,8 +107,20 @@ export function HalftoneWordmarkFooter({
     };
 
     buildDots();
-    const ro = new ResizeObserver(buildDots);
+    let cancelled = false;
+    document.fonts?.ready.then(() => {
+      if (!cancelled) {
+        buildDots();
+        renderFrame();
+      }
+    });
+    const ro = new ResizeObserver(() => {
+      buildDots();
+      renderFrame();
+    });
     ro.observe(canvas);
+
+    let glowAlpha = 0;
 
     const scheduleFrame = () => {
       if (!rafId) {
@@ -136,8 +148,33 @@ export function HalftoneWordmarkFooter({
       rafId = 0;
       ctx.clearRect(0, 0, width, height);
 
-      const hoverRadius = 96;
+      const hoverRadius = 140;
       let needsAnotherFrame = false;
+
+      const targetGlow = !prefersReduced && pointer.active ? 1 : 0;
+      const glowDiff = targetGlow - glowAlpha;
+      if (Math.abs(glowDiff) > 0.005) {
+        glowAlpha += glowDiff * 0.18;
+        needsAnotherFrame = true;
+      } else {
+        glowAlpha = targetGlow;
+      }
+
+      if (glowAlpha > 0.01 && pointer.x >= -hoverRadius && pointer.y >= -hoverRadius) {
+        const grad = ctx.createRadialGradient(
+          pointer.x,
+          pointer.y,
+          0,
+          pointer.x,
+          pointer.y,
+          hoverRadius * 1.45,
+        );
+        grad.addColorStop(0, `rgba(127, 208, 217, ${0.28 * glowAlpha})`);
+        grad.addColorStop(0.5, `rgba(45, 212, 191, ${0.12 * glowAlpha})`);
+        grad.addColorStop(1, 'rgba(127, 208, 217, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, width, height);
+      }
 
       for (let i = 0; i < dots.length; i++) {
         const d = dots[i];
@@ -165,11 +202,11 @@ export function HalftoneWordmarkFooter({
           }
         }
 
-        const highlighted = d.hover > 0.15 || d.isEdge;
+        const highlighted = d.hover > 0.08;
         ctx.beginPath();
         ctx.arc(d.ox, d.oy, d.baseRadius, 0, Math.PI * 2);
-        ctx.fillStyle = highlighted ? warm : ink;
-        ctx.globalAlpha = Math.min(1, (d.isEdge ? 0.54 : 0.88) + d.hover * 0.25);
+        ctx.fillStyle = highlighted ? warm : d.isEdge ? '#c9c4ba' : ink;
+        ctx.globalAlpha = Math.min(1, (d.isEdge ? 0.65 : 0.92) + d.hover * 0.25);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
@@ -182,6 +219,7 @@ export function HalftoneWordmarkFooter({
     renderFrame();
 
     return () => {
+      cancelled = true;
       if (rafId) cancelAnimationFrame(rafId);
       ro.disconnect();
       canvas.removeEventListener('pointermove', onPointerMove);
@@ -313,8 +351,8 @@ export function HalftoneWordmarkFooter({
         </div>
       </div>
 
-      {/* Giant cropped halftone wordmark canvas */}
-      <div className="relative h-[150px] w-full overflow-hidden sm:h-[200px] md:h-[240px]">
+      {/* Large always-visible halftone wordmark canvas */}
+      <div className="relative h-[180px] w-full overflow-hidden sm:h-[240px] md:h-[290px] lg:h-[320px]">
         <canvas
           ref={canvasRef}
           aria-label="git history explorer"
