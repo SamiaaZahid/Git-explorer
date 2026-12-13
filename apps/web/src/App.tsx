@@ -9,6 +9,7 @@ import type {
 import { api } from './lib/api';
 import { EASE_OUT_EXPO, useLenisScroll } from './lib/motion';
 import { Loader, TopBar, type WorkspaceTab } from './components/Shell';
+import { Logo } from './components/Logo';
 import { ChatDock, type ChatScope } from './components/ChatDock';
 import { CommandPalette } from './components/CommandPalette';
 import { RangeSummary } from './components/RangeSummary';
@@ -24,6 +25,7 @@ export function App() {
   const [summary, setSummary] = useState<RepoSummary | null>(null);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('history');
   const [selectedSha, setSelectedSha] = useState<string | null>(null);
+  const [initialSplash, setInitialSplash] = useState(true);
   const [bootingWorkspace, setBootingWorkspace] = useState(false);
 
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
@@ -43,8 +45,15 @@ export function App() {
   const [rangeOpen, setRangeOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setInitialSplash(false);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   // Enable Lenis smooth scroll on the Landing page
-  useLenisScroll(!activeRepoId);
+  useLenisScroll(!initialSplash && !activeRepoId);
 
   // Force .dark on landing stage; respect theme toggle in workspace
   useEffect(() => {
@@ -179,7 +188,38 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <AnimatePresence mode="wait">
-        {bootingWorkspace ? (
+        {initialSplash ? (
+          <motion.div
+            key="screen-initial-splash"
+            initial={{ opacity: 1 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, scale: 0.985 }}
+            transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
+            role="status"
+            aria-label="Loading Git History Explorer"
+            className="flex min-h-screen flex-col items-center justify-center bg-[#0b0b0a] px-6 text-[#e9e4da]"
+          >
+            <div className="relative flex flex-col items-center">
+              <div className="relative flex items-center justify-center">
+                <motion.div
+                  animate={{ scale: [1, 1.18, 1], opacity: [0.18, 0.36, 0.18] }}
+                  transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+                  className="absolute h-32 w-32 rounded-full bg-[#22c55e] blur-3xl"
+                />
+                <Logo size={96} animated thick className="relative text-[#e9e4da]" />
+              </div>
+
+              <div className="mt-10 h-1.5 w-60 overflow-hidden rounded-full bg-white/10 sm:w-72">
+                <motion.div
+                  className="h-full rounded-full bg-gradient-to-r from-[#22c55e] to-[#10b981] shadow-[0_0_16px_rgba(34,197,94,0.55)]"
+                  initial={{ width: '0%' }}
+                  animate={{ width: '100%' }}
+                  transition={{ duration: 4.9, ease: [0.22, 1, 0.36, 1] }}
+                />
+              </div>
+            </div>
+          </motion.div>
+        ) : bootingWorkspace ? (
           <motion.div
             key="screen-loader"
             initial={{ opacity: 0 }}
