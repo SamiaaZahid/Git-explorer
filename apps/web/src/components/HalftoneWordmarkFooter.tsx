@@ -140,8 +140,18 @@ export function HalftoneWordmarkFooter({
       </div>
 
       {/* Massive bottom-clipped dot-matrix wordmark canvas */}
-      <div className="relative h-[86px] w-full overflow-hidden sm:h-[112px] md:h-[134px] lg:h-[152px]">
-        <DotMatrixWordmark text="git history explorer" backgroundColor={background} />
+      <div className="relative w-full overflow-hidden" style={{ backgroundColor: background }}>
+        <DotMatrixWordmark
+          lines={['Git history', 'explorer']}
+          backgroundColor={background}
+          dotColor="#e8e4d8"
+          accentColor="#5fd8e8"
+          holeRadius={12}
+          spread={2.4}
+          dotGap={2}
+          dotSize={1.6}
+          clipBottom={0.14}
+        />
       </div>
     </footer>
   );
