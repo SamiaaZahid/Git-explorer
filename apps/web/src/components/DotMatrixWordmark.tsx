@@ -12,8 +12,8 @@ interface Dot {
 }
 
 export interface DotMatrixWordmarkProps {
-  lines?: [string, string];
-  backgroundColor?: string;
+  text?: string;
+  background?: string;
   dotColor?: string;
   accentColor?: string;
   holeRadius?: number;
@@ -51,13 +51,13 @@ function lerpColor(base: [number, number, number], accent: [number, number, numb
 }
 
 export function DotMatrixWordmark({
-  lines = ['Git history', 'explorer'],
-  backgroundColor = '#090b0d',
+  text = 'Git history explorer',
+  background = '#090b0d',
   dotColor = '#e8e4d8',
   accentColor = '#5fd8e8',
   holeRadius = 12,
   spread = 2.4,
-  dotGap = 2,
+  dotGap = 3,
   dotSize,
   clipBottom = 0.14,
   twist = 0.25,
@@ -76,7 +76,9 @@ export function DotMatrixWordmark({
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const baseSize = dotSize ?? dotGap * 0.8;
+    // Diameter of each round dot; at dotGap=3, 2.04px diameter (1.02px radius) leaves ~1px dark space
+    const baseDiameter = dotSize ?? dotGap * 0.68;
+    const baseRadius = baseDiameter / 2;
     const outerInfluence = holeRadius * spread;
     const baseRgb = parseHex(dotColor);
     const accentRgb = parseHex(accentColor);
@@ -97,11 +99,12 @@ export function DotMatrixWordmark({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       ctx.fillStyle = dotColor;
-      const half = baseSize / 2;
       for (let i = 0; i < dots.length; i++) {
         const d = dots[i];
         if (!d) continue;
-        ctx.fillRect(d.x - half, d.y - half, baseSize, baseSize);
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, baseRadius, 0, Math.PI * 2);
+        ctx.fill();
       }
     };
 
@@ -117,19 +120,15 @@ export function DotMatrixWordmark({
 
       const refSize = 100;
       octx.font = `800 ${refSize}px "Host Grotesk", system-ui, -apple-system, sans-serif`;
-      const m0 = octx.measureText(lines[0]).width;
-      const m1 = octx.measureText(lines[1]).width;
-      const maxMeasured = Math.max(m0, m1, 1);
-      const fontSize = refSize * (width / maxMeasured);
+      const measured = Math.max(octx.measureText(text).width, 1);
+      const fontSize = refSize * (width / measured);
 
       octx.font = `800 ${fontSize}px "Host Grotesk", system-ui, -apple-system, sans-serif`;
-      const metrics = octx.measureText(lines[0]);
+      const metrics = octx.measureText(text);
       const ascent = metrics.actualBoundingBoxAscent || fontSize * 0.72;
-      const lineHeight = fontSize * 0.9;
-      const y1 = ascent + fontSize * 0.03;
-      const y2 = y1 + lineHeight;
+      const baselineY = ascent + fontSize * 0.03;
 
-      height = Math.max(1, Math.ceil(y2 - fontSize * clipBottom));
+      height = Math.max(1, Math.ceil(baselineY - fontSize * clipBottom + fontSize * 0.12));
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       canvas.width = Math.max(1, Math.round(width * dpr));
@@ -143,8 +142,7 @@ export function DotMatrixWordmark({
       octx.font = `800 ${fontSize}px "Host Grotesk", system-ui, -apple-system, sans-serif`;
       octx.textAlign = 'left';
       octx.textBaseline = 'alphabetic';
-      octx.fillText(lines[0], 0, y1);
-      octx.fillText(lines[1], 0, y2);
+      octx.fillText(text, 0, baselineY);
 
       const img = octx.getImageData(0, 0, width, height).data;
       const nextDots: Dot[] = [];
@@ -185,20 +183,19 @@ export function DotMatrixWordmark({
     const renderFrame = () => {
       rafId = 0;
 
-      const maxHalf = (baseSize * maxScale) / 2 + 2;
+      const maxRadius = baseRadius * maxScale + 2;
       let dirtyMinX = Infinity;
       let dirtyMinY = Infinity;
       let dirtyMaxX = -Infinity;
       let dirtyMaxY = -Infinity;
 
       if (pointer.active && !prefersReduced) {
-        const r = outerInfluence + maxHalf;
+        const r = outerInfluence + maxRadius;
         dirtyMinX = pointer.x - r;
         dirtyMinY = pointer.y - r;
         dirtyMaxX = pointer.x + r;
         dirtyMaxY = pointer.y + r;
 
-        // Activate dots in cursor influence
         for (let i = 0; i < dots.length; i++) {
           const d = dots[i];
           if (!d) continue;
@@ -226,10 +223,10 @@ export function DotMatrixWordmark({
         const d = dots[i];
         if (!d) continue;
 
-        dirtyMinX = Math.min(dirtyMinX, d.x - maxHalf, d.ox - maxHalf);
-        dirtyMinY = Math.min(dirtyMinY, d.y - maxHalf, d.oy - maxHalf);
-        dirtyMaxX = Math.max(dirtyMaxX, d.x + maxHalf, d.ox + maxHalf);
-        dirtyMaxY = Math.max(dirtyMaxY, d.y + maxHalf, d.oy + maxHalf);
+        dirtyMinX = Math.min(dirtyMinX, d.x - maxRadius, d.ox - maxRadius);
+        dirtyMinY = Math.min(dirtyMinY, d.y - maxRadius, d.oy - maxRadius);
+        dirtyMaxX = Math.max(dirtyMaxX, d.x + maxRadius, d.ox + maxRadius);
+        dirtyMaxY = Math.max(dirtyMaxY, d.y + maxRadius, d.oy + maxRadius);
 
         let tx = d.ox;
         let ty = d.oy;
@@ -241,13 +238,11 @@ export function DotMatrixWordmark({
           const dist = Math.hypot(dx, dy);
 
           if (dist < outerInfluence) {
-            const safeDist = Math.max(dist, 0.001);
             const t = 1 - dist / outerInfluence;
             const falloff = t * t * (3 - 2 * t);
             const theta = Math.atan2(dy, dx);
 
-            // Squeeze outward from the hole radius with slight twist
-            const minRadius = holeRadius + baseSize * maxScale * 0.5;
+            const minRadius = holeRadius + baseRadius * maxScale;
             const pushedDist =
               dist < minRadius
                 ? minRadius + (minRadius - dist) * 0.25
@@ -281,12 +276,11 @@ export function DotMatrixWordmark({
           d.y += d.vy;
           d.heat += (targetHeat - d.heat) * 0.22;
 
-          // Guarantee no dot is ever visible inside the hole radius, even during fast mouse movement
           if (pointer.active) {
             const cdx = d.x - pointer.x;
             const cdy = d.y - pointer.y;
             const cdist = Math.hypot(cdx, cdy);
-            const hardMin = holeRadius + (baseSize * (1 + (maxScale - 1) * d.heat)) * 0.5;
+            const hardMin = holeRadius + baseRadius * (1 + (maxScale - 1) * d.heat);
             if (cdist < hardMin) {
               const angle = cdist > 0.001 ? Math.atan2(cdy, cdx) : 0;
               d.x = pointer.x + Math.cos(angle) * hardMin;
@@ -295,10 +289,10 @@ export function DotMatrixWordmark({
           }
         }
 
-        dirtyMinX = Math.min(dirtyMinX, d.x - maxHalf);
-        dirtyMinY = Math.min(dirtyMinY, d.y - maxHalf);
-        dirtyMaxX = Math.max(dirtyMaxX, d.x + maxHalf);
-        dirtyMaxY = Math.max(dirtyMaxY, d.y + maxHalf);
+        dirtyMinX = Math.min(dirtyMinX, d.x - maxRadius);
+        dirtyMinY = Math.min(dirtyMinY, d.y - maxRadius);
+        dirtyMaxX = Math.max(dirtyMaxX, d.x + maxRadius);
+        dirtyMaxY = Math.max(dirtyMaxY, d.y + maxRadius);
 
         const settled =
           Math.abs(d.x - tx) < 0.03 &&
@@ -327,7 +321,6 @@ export function DotMatrixWordmark({
         return;
       }
 
-      // Convert dirty box to whole device pixels (works cleanly at 125% and 150% zoom)
       const devX0 = Math.max(0, Math.floor(dirtyMinX * dpr));
       const devY0 = Math.max(0, Math.floor(dirtyMinY * dpr));
       const devX1 = Math.min(canvas.width, Math.ceil(dirtyMaxX * dpr));
@@ -353,15 +346,9 @@ export function DotMatrixWordmark({
           const d = dots[i];
           if (!d) continue;
 
-          const size = baseSize * (1 + (maxScale - 1) * d.heat);
-          const half = size / 2;
+          const r = baseRadius * (1 + (maxScale - 1) * d.heat);
 
-          if (
-            d.x + half < cssX0 ||
-            d.x - half > cssX1 ||
-            d.y + half < cssY0 ||
-            d.y - half > cssY1
-          ) {
+          if (d.x + r < cssX0 || d.x - r > cssX1 || d.y + r < cssY0 || d.y - r > cssY1) {
             continue;
           }
 
@@ -371,14 +358,16 @@ export function DotMatrixWordmark({
           }
 
           ctx.fillStyle = lerpColor(baseRgb, accentRgb, d.heat);
-          ctx.fillRect(d.x - half, d.y - half, size, size);
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, r, 0, Math.PI * 2);
+          ctx.fill();
         }
 
         ctx.restore();
       }
 
       if (pointer.active && !prefersReduced) {
-        const r = outerInfluence + maxHalf;
+        const r = outerInfluence + maxRadius;
         prevDirty = {
           minX: pointer.x - r,
           minY: pointer.y - r,
@@ -473,8 +462,8 @@ export function DotMatrixWordmark({
       canvas.removeEventListener('touchcancel', onTouchEnd);
     };
   }, [
-    lines,
-    backgroundColor,
+    text,
+    background,
     dotColor,
     accentColor,
     holeRadius,
@@ -489,7 +478,8 @@ export function DotMatrixWordmark({
   return (
     <canvas
       ref={canvasRef}
-      aria-label={`${lines[0]} ${lines[1]}`}
+      aria-label={text}
+      style={{ backgroundColor: background }}
       className={`block w-full touch-none ${className}`}
     />
   );
