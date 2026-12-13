@@ -12,6 +12,16 @@ import type {
 } from '@git-explorer/shared';
 
 const execFileAsync = promisify(execFile);
+const GIT_BINARY = process.env.GIT_BINARY?.trim() || 'git';
+
+function formatGitError(err: unknown): Error {
+  if (err && typeof err === 'object' && 'code' in err && (err as NodeJS.ErrnoException).code === 'ENOENT') {
+    return new Error(
+      `Git executable ("${GIT_BINARY}") was not found (ENOENT). Ensure git is installed in the runtime environment or set GIT_BINARY.`,
+    );
+  }
+  return err instanceof Error ? err : new Error(String(err));
+}
 
 const REC_MARKER = '@@__GIT_COMMIT_START_9c4e__@@';
 const FLD_MARKER = '@@__GIT_FLD_9c4e__@@';
@@ -40,15 +50,19 @@ export async function runGit(
   args: string[],
   maxBuffer = 32 * 1024 * 1024,
 ): Promise<{ stdout: string; stderr: string }> {
-  const result = await execFileAsync('git', ['-c', 'core.quotepath=false', ...args], {
-    cwd,
-    maxBuffer,
-    windowsHide: true,
-  });
-  return {
-    stdout: result.stdout,
-    stderr: result.stderr,
-  };
+  try {
+    const result = await execFileAsync(GIT_BINARY, ['-c', 'core.quotepath=false', ...args], {
+      cwd,
+      maxBuffer,
+      windowsHide: true,
+    });
+    return {
+      stdout: result.stdout,
+      stderr: result.stderr,
+    };
+  } catch (err) {
+    throw formatGitError(err);
+  }
 }
 
 export async function isValidGitRepo(dirPath: string): Promise<boolean> {
@@ -69,10 +83,14 @@ export async function cloneOrFetchRepo(source: string, targetDir: string): Promi
     return 'fetched';
   }
 
-  await execFileAsync('git', ['clone', '--no-single-branch', source, targetDir], {
-    maxBuffer: 16 * 1024 * 1024,
-    windowsHide: true,
-  });
+  try {
+    await execFileAsync(GIT_BINARY, ['clone', '--no-single-branch', source, targetDir], {
+      maxBuffer: 16 * 1024 * 1024,
+      windowsHide: true,
+    });
+  } catch (err) {
+    throw formatGitError(err);
+  }
   return 'cloned';
 }
 
@@ -303,7 +321,7 @@ export async function streamFullGitLog(
   ].join('%n');
 
   const child = spawn(
-    'git',
+    GIT_BINARY,
     [
       '-c',
       'core.quotepath=false',
@@ -324,6 +342,11 @@ export async function streamFullGitLog(
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   );
+
+  let spawnError: Error | null = null;
+  child.on('error', (err) => {
+    spawnError = formatGitError(err);
+  });
 
   let stderr = '';
   child.stderr.setEncoding('utf8');
@@ -453,9 +476,15 @@ export async function streamFullGitLog(
   finalizeCurrent();
 
   await new Promise<void>((resolve, reject) => {
-    child.on('error', reject);
+    if (spawnError) {
+      reject(spawnError);
+      return;
+    }
+    child.on('error', (err) => reject(formatGitError(err)));
     child.on('close', (code) => {
-      if (code === 0) {
+      if (spawnError) {
+        reject(spawnError);
+      } else if (code === 0) {
         resolve();
       } else {
         reject(new Error(`git log exited with code ${code}: ${stderr.trim()}`));
