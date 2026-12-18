@@ -2,7 +2,11 @@
 
 An interactive web workspace for exploring Git commit history, module dependency graphs, and repository insights grounded in verifiable Git data.
 
-**Live App:** [git-explorer-gold.vercel.app](https://git-explorer-gold.vercel.app)
+<p align="left">
+  <a href="https://git-explorer-gold.vercel.app">
+    <img src="https://img.shields.io/badge/Git_History_Explorer-Live_App-090b0d?style=for-the-badge&logo=vercel&logoColor=5fd8e8" alt="Git History Explorer Live App" />
+  </a>
+</p>
 
 ---
 
@@ -50,3 +54,30 @@ npm run typecheck
 
 # Build for production
 npm run build
+```
+## License
+Licensed under the [MIT License](./LICENSE).
+
+---
+
+## Author
+Built by **Samia Zahid**
+
+<p align="left">
+  <a href="https://github.com/SamiaaZahid" target="_blank">
+    <img src="https://skillicons.dev/icons?i=github" width="38" height="38" alt="GitHub" />
+  </a>
+  &nbsp;&nbsp;
+  <a href="https://www.linkedin.com/in/samia-zahid-92714436a" target="_blank">
+    <img src="https://skillicons.dev/icons?i=linkedin" width="38" height="38" alt="LinkedIn" />
+  </a>
+  &nbsp;&nbsp;
+  <a href="https://git-explorer-gold.vercel.app" target="_blank">
+    <img src="https://skillicons.dev/icons?i=vercel" width="38" height="38" alt="Git History Explorer" />
+  </a>
+</p>
+  <a href="[https://git-explorer-gold.vercel.app](https://git-explorer-gold.vercel.app)">
+    <img src="[https://img.shields.io/badge/Git_History_Explorer-090b0d?style=for-the-badge&logo=vercel&logoColor=5fd8e8](https://img.shields.io/badge/Git_History_Explorer-090b0d?style=for-the-badge&logo=vercel&logoColor=5fd8e8)" alt="Git History Explorer" />
+  </a>
+</p>
+
